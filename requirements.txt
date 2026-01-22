@@ -1,0 +1,10 @@
+# WhisperLiveKit with GPU support
+whisperlivekit
+
+# GPU acceleration (NVIDIA CUDA 11)
+faster-whisper
+
+# Web server
+fastapi
+uvicorn[standard]
+websockets

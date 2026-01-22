@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhisperLiveKit - リアルタイム音声認識</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .container {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        #startBtn {
+            background-color: #4CAF50;
+            color: white;
+        }
+        #startBtn:hover {
+            background-color: #45a049;
+        }
+        #startBtn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        #stopBtn {
+            background-color: #f44336;
+            color: white;
+        }
+        #stopBtn:hover {
+            background-color: #da190b;
+        }
+        #stopBtn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .status {
+            text-align: center;
+            padding: 10px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+        .status.connected {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+        }
+        .status.disconnected {
+            background-color: #ffebee;
+            color: #c62828;
+        }
+        .status.recording {
+            background-color: #fff3e0;
+            color: #ef6c00;
+        }
+        #transcript {
+            min-height: 200px;
+            max-height: 400px;
+            overflow-y: auto;
+            padding: 15px;
+            background-color: #fafafa;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        .partial {
+            color: #888;
+            font-style: italic;
+        }
+        .final {
+            color: #333;
+        }
+        .speaker {
+            color: #1976d2;
+            font-weight: bold;
+        }
+        .clear-btn {
+            background-color: #757575;
+            color: white;
+            margin-top: 10px;
+        }
+        .clear-btn:hover {
+            background-color: #616161;
+        }
+    </style>
+</head>
+<body>
+    <h1>WhisperLiveKit リアルタイム音声認識</h1>
+
+    <div class="container">
+        <div class="controls">
+            <button id="startBtn" onclick="startRecording()">録音開始</button>
+            <button id="stopBtn" onclick="stopRecording()" disabled>録音停止</button>
+        </div>
+
+        <div id="status" class="status disconnected">
+            未接続
+        </div>
+
+        <div id="transcript"></div>
+
+        <button class="clear-btn" onclick="clearTranscript()">クリア</button>
+    </div>
+
+    <script>
+        let websocket = null;
+        let mediaRecorder = null;
+        let stream = null;
+
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const statusDiv = document.getElementById('status');
+        const transcriptDiv = document.getElementById('transcript');
+
+        function updateStatus(message, className) {
+            statusDiv.textContent = message;
+            statusDiv.className = 'status ' + className;
+        }
+
+        async function startRecording() {
+            try {
+                // マイクアクセス
+                stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        channelCount: 1,
+                        sampleRate: 16000,
+                        echoCancellation: true,
+                        noiseSuppression: true
+                    }
+                });
+
+                // WebSocket接続
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${protocol}//${window.location.host}/asr`;
+
+                websocket = new WebSocket(wsUrl);
+
+                websocket.onopen = () => {
+                    console.log('WebSocket接続完了');
+                    updateStatus('接続中 - 録音開始...', 'connected');
+
+                    // MediaRecorder設定 (webm/opus形式)
+                    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+                        ? 'audio/webm;codecs=opus'
+                        : 'audio/webm';
+
+                    mediaRecorder = new MediaRecorder(stream, {
+                        mimeType: mimeType,
+                        audioBitsPerSecond: 16000
+                    });
+
+                    mediaRecorder.ondataavailable = (event) => {
+                        if (event.data.size > 0 && websocket && websocket.readyState === WebSocket.OPEN) {
+                            websocket.send(event.data);
+                        }
+                    };
+
+                    // 100msごとにデータを送信
+                    mediaRecorder.start(100);
+
+                    updateStatus('録音中...', 'recording');
+                    startBtn.disabled = true;
+                    stopBtn.disabled = false;
+                };
+
+                websocket.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    console.log('受信:', data);
+                    handleTranscription(data);
+                };
+
+                websocket.onclose = () => {
+                    console.log('WebSocket切断');
+                    updateStatus('切断されました', 'disconnected');
+                    cleanup();
+                };
+
+                websocket.onerror = (error) => {
+                    console.error('WebSocketエラー:', error);
+                    updateStatus('エラーが発生しました', 'disconnected');
+                    cleanup();
+                };
+
+            } catch (error) {
+                console.error('録音開始エラー:', error);
+                updateStatus('マイクへのアクセスが拒否されました', 'disconnected');
+            }
+        }
+
+        function handleTranscription(data) {
+            // WhisperLiveKit FrontData形式を処理
+            // data: { status, error, lines, buffer_transcription, buffer_diarization, ... }
+
+            if (data.error) {
+                console.error('サーバーエラー:', data.error);
+                return;
+            }
+
+            // 既存の部分的な結果を削除
+            const partialElements = transcriptDiv.querySelectorAll('.partial');
+            partialElements.forEach(el => el.remove());
+
+            // 確定したセグメント (lines) を表示
+            if (data.lines && data.lines.length > 0) {
+                // 既存の確定テキストをクリアして再描画
+                const finalElements = transcriptDiv.querySelectorAll('.final');
+                finalElements.forEach(el => el.remove());
+
+                data.lines.forEach(segment => {
+                    if (segment.text && segment.text.trim()) {
+                        const div = document.createElement('div');
+                        div.className = 'final';
+
+                        if (segment.speaker && segment.speaker !== '-1') {
+                            div.innerHTML = `<span class="speaker">[${segment.speaker}]</span> ${segment.text}`;
+                        } else {
+                            div.textContent = segment.text;
+                        }
+                        transcriptDiv.appendChild(div);
+                    }
+                });
+            }
+
+            // バッファ (認識中のテキスト) を表示
+            const bufferText = data.buffer_transcription || '';
+            if (bufferText.trim()) {
+                const span = document.createElement('span');
+                span.className = 'partial';
+                span.textContent = bufferText;
+                transcriptDiv.appendChild(span);
+            }
+
+            transcriptDiv.scrollTop = transcriptDiv.scrollHeight;
+        }
+
+        function stopRecording() {
+            cleanup();
+            updateStatus('停止しました', 'disconnected');
+        }
+
+        function cleanup() {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+            mediaRecorder = null;
+
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+
+            if (websocket) {
+                websocket.close();
+                websocket = null;
+            }
+
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        }
+
+        function clearTranscript() {
+            transcriptDiv.innerHTML = '';
+        }
+    </script>
+</body>
+</html>
