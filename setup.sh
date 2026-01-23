@@ -41,10 +41,10 @@ echo ""
 echo "PyTorch 2.6.0 (CUDA 12.4) をインストール中..."
 pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cu124
 
-# CUDA 12用ライブラリ
+# CUDA 12用ライブラリ (cuBLASはCTranslate2が使用)
 echo ""
 echo "CUDA 12ライブラリをインストール中..."
-pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
+pip install nvidia-cublas-cu12
 
 # WhisperLiveKitと依存パッケージをインストール
 echo ""

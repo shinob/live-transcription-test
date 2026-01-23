@@ -39,14 +39,14 @@ sudo apt update && sudo apt install ffmpeg
 ### サーバー起動
 
 ```bash
-# CPUモード (デフォルト)
+# GPUモード (デフォルト: medium モデル)
 ./run.sh
 
 # モデル・言語を指定
 WLK_MODEL=small WLK_LANG=ja ./run.sh
 
-# GPUモード (Compute Capability 7.0以上のGPUが必要)
-WLK_DEVICE=gpu ./run.sh
+# CPUモード
+WLK_DEVICE=cpu WLK_MODEL=base ./run.sh
 ```
 
 ### ブラウザでアクセス
@@ -61,9 +61,9 @@ http://localhost:8000
 
 | 変数 | デフォルト | 説明 |
 |------|------------|------|
-| `WLK_MODEL` | base | Whisperモデル (tiny, base, small, medium, large-v3) |
+| `WLK_MODEL` | medium | Whisperモデル (tiny, base, small, medium, large-v3) |
 | `WLK_LANG` | ja | 認識言語 (ja, en, auto など) |
-| `WLK_DEVICE` | cpu | デバイス (cpu, gpu) |
+| `WLK_DEVICE` | gpu | デバイス (cpu, gpu) |
 | `WLK_HOST` | 0.0.0.0 | ホストアドレス |
 | `WLK_PORT` | 8000 | ポート番号 |
 
@@ -84,7 +84,7 @@ CPUモードの場合は`small`程度までが実用的です。
 GPUモードを使用するには以下の条件が必要です:
 
 - NVIDIA GPU (Compute Capability 7.0以上: V100, RTX 2000系以降)
-- cuDNN 8がシステムにインストール済み
+- CUDA 12対応ドライバ
 
 Quadro P2200 (Compute Capability 6.1) などPascal世代のGPUでは、現在のPyTorch/ctranslate2がサポートしていないためCPUモードのみ利用可能です。
 

@@ -28,7 +28,7 @@ PYTHON_VERSION=$("$VENV_DIR/bin/python" -c "import sys; print(f'{sys.version_inf
 if [ "$WLK_DEVICE" = "gpu" ]; then
     # GPU モード: CUDA 12ライブラリパスを設定
     SITE_PACKAGES="$VENV_DIR/lib/python${PYTHON_VERSION}/site-packages"
-    export LD_LIBRARY_PATH="$SITE_PACKAGES/ctranslate2.libs:$SITE_PACKAGES/nvidia/cublas/lib:$SITE_PACKAGES/nvidia/cudnn/lib:$LD_LIBRARY_PATH"
+    export LD_LIBRARY_PATH="$SITE_PACKAGES/ctranslate2.libs:$SITE_PACKAGES/nvidia/cublas/lib:$LD_LIBRARY_PATH"
     DEVICE_MODE="GPU (CUDA 12)"
 else
     # CPU モード: CUDAを無効化
