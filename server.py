@@ -34,7 +34,7 @@ async def lifespan(app: FastAPI):
     # サーバー起動時にTranscriptionEngineを初期化
     print("TranscriptionEngineを初期化中...")
     transcription_engine = TranscriptionEngine(
-        model=app.state.model_name,
+        model_size=app.state.model_name,
         diarization=app.state.diarization,
         lan=app.state.language
     )

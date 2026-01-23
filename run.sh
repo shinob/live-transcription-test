@@ -15,18 +15,21 @@ fi
 source "$VENV_DIR/bin/activate"
 
 # デフォルト設定
-WLK_MODEL="${WLK_MODEL:-base}"
+WLK_MODEL="${WLK_MODEL:-medium}"  # tiny base small medium large-v3
 WLK_LANG="${WLK_LANG:-ja}"
 WLK_HOST="${WLK_HOST:-0.0.0.0}"
 WLK_PORT="${WLK_PORT:-8000}"
-WLK_DEVICE="${WLK_DEVICE:-cpu}"  # cpu または gpu
+WLK_DEVICE="${WLK_DEVICE:-gpu}"  # cpu または gpu
+
+# Pythonバージョンを動的に検出
+PYTHON_VERSION=$("$VENV_DIR/bin/python" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
 
 # デバイス設定
 if [ "$WLK_DEVICE" = "gpu" ]; then
-    # GPU モード: CUDA 11ライブラリパスを設定
-    SITE_PACKAGES="$VENV_DIR/lib/python3.12/site-packages"
+    # GPU モード: CUDA 12ライブラリパスを設定
+    SITE_PACKAGES="$VENV_DIR/lib/python${PYTHON_VERSION}/site-packages"
     export LD_LIBRARY_PATH="$SITE_PACKAGES/ctranslate2.libs:$SITE_PACKAGES/nvidia/cublas/lib:$SITE_PACKAGES/nvidia/cudnn/lib:$LD_LIBRARY_PATH"
-    DEVICE_MODE="GPU"
+    DEVICE_MODE="GPU (CUDA 12)"
 else
     # CPU モード: CUDAを無効化
     export CUDA_VISIBLE_DEVICES=""
